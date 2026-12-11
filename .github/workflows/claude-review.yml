@@ -32,6 +32,21 @@ jobs:
       PR_URL: ${{ github.event.pull_request.html_url }}
 
     steps:
+      - name: Check the secrets
+        env:
+          REVIEW_ANTHROPIC_API_KEY: ${{ secrets.REVIEW_ANTHROPIC_API_KEY }}
+          LINEAR_READONLY_API_KEY: ${{ secrets.LINEAR_READONLY_API_KEY }}
+          SKILLS_DEPLOY_KEY: ${{ secrets.SKILLS_DEPLOY_KEY }}
+        run: |
+          missing=0
+          for name in REVIEW_ANTHROPIC_API_KEY LINEAR_READONLY_API_KEY SKILLS_DEPLOY_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Secret $name was not passed to the Claude review workflow."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
       - name: Checkout
         uses: actions/checkout@v7
         with:
