@@ -5,13 +5,13 @@ on:
     secrets:
       REVIEW_ANTHROPIC_API_KEY:
         description: 'Anthropic API key for the review.'
-        required: true
+        required: false
       LINEAR_READONLY_API_KEY:
         description: 'Read-only Linear API key, for the Linear MCP server.'
-        required: true
+        required: false
       SKILLS_DEPLOY_KEY:
         description: 'SSH deploy key with read access to seatsio/seatsio-skills.'
-        required: true
+        required: false
 
 jobs:
   review:
@@ -32,6 +32,21 @@ jobs:
       PR_URL: ${{ github.event.pull_request.html_url }}
 
     steps:
+      - name: Check the secrets
+        env:
+          REVIEW_ANTHROPIC_API_KEY: ${{ secrets.REVIEW_ANTHROPIC_API_KEY }}
+          LINEAR_READONLY_API_KEY: ${{ secrets.LINEAR_READONLY_API_KEY }}
+          SKILLS_DEPLOY_KEY: ${{ secrets.SKILLS_DEPLOY_KEY }}
+        run: |
+          missing=0
+          for name in REVIEW_ANTHROPIC_API_KEY LINEAR_READONLY_API_KEY SKILLS_DEPLOY_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Secret $name was not passed to the Claude review workflow."
+              missing=1
+            fi
+          done
+          exit "$missing"
+
       - name: Checkout
         uses: actions/checkout@v7
         with:
