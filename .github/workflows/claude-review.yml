@@ -1,0 +1,103 @@
+name: Claude review
+
+# Reusable workflow (workflow_call) that runs the /seatsio:review skill on a pull request
+# and posts its report as a comment. It runs when the `claude-review` label is added.
+#
+# The label check, the fork check and the concurrency group live here, on the job:
+# a called workflow sees the caller's github context, so github.event is the caller's
+# pull_request event and github.workflow is the caller's workflow name.
+#
+# See the README for usage.
+
+on:
+  workflow_call:
+    secrets:
+      REVIEW_ANTHROPIC_API_KEY:
+        description: 'Anthropic API key for the review.'
+        required: true
+      LINEAR_READONLY_API_KEY:
+        description: 'Read-only Linear API key, for the Linear MCP server.'
+        required: true
+      SKILLS_DEPLOY_KEY:
+        description: 'SSH deploy key with read access to seatsio/seatsio-skills.'
+        required: true
+
+jobs:
+  review:
+    if: github.event.label.name == 'claude-review' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    concurrency:
+      group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: read
+      statuses: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR_URL: ${{ github.event.pull_request.html_url }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Checkout seatsio-skills
+        uses: actions/checkout@v7
+        with:
+          repository: seatsio/seatsio-skills
+          ssh-key: ${{ secrets.SKILLS_DEPLOY_KEY }}
+          persist-credentials: false
+          path: .seatsio-skills
+
+      - name: Connect Linear
+        env:
+          LINEAR_API_KEY: ${{ secrets.LINEAR_READONLY_API_KEY }}
+        run: |
+          jq -n --arg key "$LINEAR_API_KEY" \
+            '{mcpServers: {linear: {type: "http", url: "https://mcp.linear.app/mcp/readonly", headers: {Authorization: ("Bearer " + $key)}}}}' \
+            > "$RUNNER_TEMP/mcp.json"
+
+      - name: Review
+        uses: anthropics/claude-code-action@v1
+        id: claude
+        timeout-minutes: 55
+        with:
+          anthropic_api_key: ${{ secrets.REVIEW_ANTHROPIC_API_KEY }}
+          github_token: ${{ github.token }}
+          plugin_marketplaces: ${{ github.workspace }}/.seatsio-skills
+          plugins: seatsio@seatsio-skills
+          claude_args: >-
+            --model opus
+            --mcp-config ${{ runner.temp }}/mcp.json
+            --allowedTools Bash,Read,Grep,Glob,Agent,WebFetch,WebSearch,Write,mcp__linear
+          prompt: |
+            /seatsio:review ${{ env.PR_URL }} --short --ci ${{ runner.temp }}/review-report.md
+
+      - name: Post the report on the PR
+        if: ${{ !cancelled() }}
+        env:
+          REPORT_FILE: ${{ runner.temp }}/review-report.md
+        run: |
+          COMMENT_FILE="$RUNNER_TEMP/review-comment.md"
+          echo '<!-- claude-review -->' > "$COMMENT_FILE"
+          if [ -s "$REPORT_FILE" ]; then
+            cat "$REPORT_FILE" >> "$COMMENT_FILE"
+          else
+            echo "The Claude review wrote no report. See $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> "$COMMENT_FILE"
+          fi
+          gh pr comment "$PR_URL" --body-file "$COMMENT_FILE"
+
+      - name: Show the cost
+        if: always()
+        run: |
+          jq -r '.[] | select(.type == "result") | "Cost: $\(.total_cost_usd), turns: \(.num_turns), time: \(.duration_ms / 60000 | floor) min"' \
+            "${{ steps.claude.outputs.execution_file }}" >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Remove the label, so it can start the next review
+        if: always()
+        run: gh pr edit "$PR_URL" --remove-label claude-review
