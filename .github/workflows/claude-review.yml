@@ -1,14 +1,5 @@
 name: Claude review
 
-# Reusable workflow (workflow_call) that runs the /seatsio:review skill on a pull request
-# and posts its report as a comment. It runs when the `claude-review` label is added.
-#
-# The label check, the fork check and the concurrency group live here, on the job:
-# a called workflow sees the caller's github context, so github.event is the caller's
-# pull_request event and github.workflow is the caller's workflow name.
-#
-# See the README for usage.
-
 on:
   workflow_call:
     secrets:
