@@ -5,13 +5,13 @@ on:
     secrets:
       REVIEW_ANTHROPIC_API_KEY:
         description: 'Anthropic API key for the review.'
-        required: true
+        required: false
       LINEAR_READONLY_API_KEY:
         description: 'Read-only Linear API key, for the Linear MCP server.'
-        required: true
+        required: false
       SKILLS_DEPLOY_KEY:
         description: 'SSH deploy key with read access to seatsio/seatsio-skills.'
-        required: true
+        required: false
 
 jobs:
   review:
