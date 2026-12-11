@@ -192,6 +192,39 @@ Optional inputs (with their defaults):
 Note: in order for the pull request to be created, **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests** must be enabled for the repo (or the org).
 
 
+### Claude review
+
+A reusable **workflow** that runs the `/seatsio:review` skill (from `seatsio/seatsio-skills`) on a pull request and posts its report as a comment. Add the `claude-review` label to a PR to start a review. When the review ends, the label is removed, so adding it again starts a new review.
+
+Add a thin workflow to the repo that calls it:
+
+```yaml
+name: Claude review
+
+on:
+  pull_request:
+    types: [labeled]
+
+jobs:
+  review:
+    uses: seatsio/seatsio-github-actions/.github/workflows/claude-review.yml@v2
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: read
+      statuses: read
+      actions: read
+    secrets:
+      REVIEW_ANTHROPIC_API_KEY: ${{ secrets.REVIEW_ANTHROPIC_API_KEY }}
+      LINEAR_READONLY_API_KEY: ${{ secrets.LINEAR_READONLY_API_KEY }}
+      SKILLS_DEPLOY_KEY: ${{ secrets.SKILLS_DEPLOY_KEY }}
+```
+
+- The caller must grant all five `permissions`: a called workflow can only lower the permissions of `GITHUB_TOKEN`, never raise them.
+- The three secrets are org secrets. The repo needs access to them. `secrets: inherit` works too.
+- The reusable workflow checks the label and skips PRs from forks, so the caller needs no `if`.
+- It also sets the concurrency group (one review per PR, a new review cancels the running one). Don't add a `concurrency` block with the same group to the caller: the called job would then cancel the caller.
+
 ## Releasing
 Non breaking changes (e.g. tweaks to the messages) can simply be released under the current version tag. This makes the changes available to all projects using the action, without having to bump versions there. 
 
