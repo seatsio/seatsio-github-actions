@@ -223,6 +223,7 @@ jobs:
 - The caller must grant all five `permissions`: a called workflow can only lower the permissions of `GITHUB_TOKEN`, never raise them.
 - The three secrets are org secrets. The repo needs access to them. `secrets: inherit` works too.
 - The reusable workflow checks the label and skips PRs from forks, so the caller needs no `if`.
+- The summary of the workflow run shows what the review cost, per model and per agent. The `claude-review-cost` action does that. Its test is `claude-review-cost/show-cost.test.sh`.
 - It also sets the concurrency group (one review per PR, a new review cancels the running one). Don't add a `concurrency` block with the same group to the caller: the called job would then cancel the caller.
 
 ## Releasing
