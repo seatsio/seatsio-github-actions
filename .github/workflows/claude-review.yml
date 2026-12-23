@@ -100,9 +100,19 @@ jobs:
 
       - name: Show the cost
         if: always()
+        env:
+          EXECUTION_FILE: ${{ steps.claude.outputs.execution_file }}
         run: |
-          jq -r '.[] | select(.type == "result") | "Cost: $\(.total_cost_usd), turns: \(.num_turns), time: \(.duration_ms / 60000 | floor) min"' \
-            "${{ steps.claude.outputs.execution_file }}" >> "$GITHUB_STEP_SUMMARY" || true
+          jq -r '
+            def usd: . * 100 | round / 100;
+            map(select(.type == "result")) | last // empty
+            | "Cost: $\(.total_cost_usd | usd), turns: \(.num_turns), time: \(.duration_ms / 60000 | floor) min",
+              "",
+              "| Model | Cost | Input | Cache write | Cache read | Output |",
+              "|---|---|---|---|---|---|",
+              (.modelUsage // {} | to_entries | sort_by(-.value.costUSD)[]
+                | "| \(.key) | $\(.value.costUSD | usd) | \(.value.inputTokens) | \(.value.cacheCreationInputTokens) | \(.value.cacheReadInputTokens) | \(.value.outputTokens) |")
+          ' "$EXECUTION_FILE" | tee -a "$GITHUB_STEP_SUMMARY" || true
 
       - name: Remove the label, so it can start the next review
         if: always()
