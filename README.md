@@ -194,7 +194,7 @@ Note: in order for the pull request to be created, **Settings → Actions → Ge
 
 ### Claude review
 
-A reusable **workflow** that runs the `/seatsio:review` skill (from `seatsio/seatsio-skills`) on a pull request and posts its report as a comment. Add the `claude-review` label to a PR to start a review. When the review ends, the label is removed, so adding it again starts a new review.
+A reusable **workflow** that runs the `/seatsio:review` skill (from `seatsio/seatsio-skills`) on a pull request. It posts the findings as comments on their lines, and a report with the verdict as a comment on the PR. A new report hides the earlier ones. Add the `claude-review` label to a PR to start a review. When the review ends, the label is removed, so adding it again starts a new review.
 
 Add a thin workflow to the repo that calls it:
 

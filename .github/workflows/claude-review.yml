@@ -88,7 +88,12 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           REPORT_FILE: ${{ runner.temp }}/review-report.md
+          POST_SCRIPT: .seatsio-skills/plugins/seatsio/skills/review/post-review.sh
         run: |
+          if [ -s "$REPORT_FILE" ] && [ -x "$POST_SCRIPT" ]; then
+            "$POST_SCRIPT" "$PR_URL" "$REPORT_FILE"
+            exit
+          fi
           COMMENT_FILE="$RUNNER_TEMP/review-comment.md"
           echo '<!-- claude-review -->' > "$COMMENT_FILE"
           if [ -s "$REPORT_FILE" ]; then
