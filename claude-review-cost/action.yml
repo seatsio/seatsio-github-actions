@@ -1,0 +1,17 @@
+name: "Claude review cost"
+description: |
+  Show what a Claude Code run cost, per model and per agent, in the log and the summary of the workflow run.
+  Run it in the same job as anthropics/claude-code-action, because it reads the transcripts that Claude Code leaves there.
+
+inputs:
+  execution_file:
+    description: "The execution_file output of anthropics/claude-code-action"
+    required: true
+
+runs:
+  using: "composite"
+  steps:
+    - shell: bash
+      env:
+        EXECUTION_FILE: ${{ inputs.execution_file }}
+      run: '"$GITHUB_ACTION_PATH/show-cost.sh" "$EXECUTION_FILE"'
